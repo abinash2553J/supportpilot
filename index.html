@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Acme Support</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #F2F3EF;
+    --paper: #FFFFFF;
+    --text: #1D2B27;
+    --muted: #5F6D68;
+    --line: #DDE0D9;
+    --accent: #0B6E64;
+    --on-accent: #FFFFFF;
+    --accent-soft: #E2EFEC;
+    --user-bg: #0B4F48;
+    --user-fg: #F4FAF8;
+    --signal: #A84A0B;
+    --signal-soft: #FBEEE3;
+    --ok: #2FA37A;
+    --bad: #C0392B;
+    --shadow: 0 1px 2px rgba(20, 40, 35, .05), 0 10px 30px rgba(20, 40, 35, .07);
+    --font-ui: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --canvas: #0E1311;
+      --paper: #151B19;
+      --text: #E6ECE9;
+      --muted: #8FA09A;
+      --line: #25302C;
+      --accent: #3DB5A3;
+      --on-accent: #07201C;
+      --accent-soft: #17302B;
+      --user-bg: #1D4A43;
+      --user-fg: #EAF6F3;
+      --signal: #E58F45;
+      --signal-soft: #2A1E14;
+      --shadow: none;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- Layout ---------- */
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100dvh; }
+
+  .side {
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; flex: none;
+  }
+  .brand b { display: block; font-weight: 600; font-size: 17px; letter-spacing: -.01em; line-height: 1.2; }
+  .brand span { display: block; font-size: 13px; color: var(--muted); }
+
+  .can h2 { font-size: 14px; font-weight: 600; margin: 0 0 14px; }
+  .can ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .can li { display: flex; gap: 12px; font-size: 14.5px; color: var(--muted); line-height: 1.45; }
+  .can li svg { flex: none; width: 18px; height: 18px; color: var(--accent); margin-top: 2px; }
+
+  .side-foot { margin-top: auto; display: grid; gap: 12px; }
+  .ghost {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: transparent; cursor: pointer;
+    font-size: 14px; font-weight: 500; transition: background .15s;
+  }
+  .ghost:hover { background: var(--accent-soft); }
+  .session { font-size: 12.5px; color: var(--muted); }
+  .session code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  .main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; }
+  .topbar { display: flex; align-items: center; justify-content: flex-end; padding: 16px 28px 4px; }
+  .brand-mini { display: none; align-items: center; gap: 10px; margin-right: auto; font-weight: 600; }
+  .brand-mini .logo { width: 30px; height: 30px; border-radius: 9px; }
+  .brand-mini .logo svg { width: 17px; height: 17px; }
+
+  .status {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted);
+    padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #9AA7A2; }
+  .status[data-state="online"] .dot { background: var(--ok); }
+  .status[data-state="offline"] .dot { background: var(--bad); }
+  .status[data-state="human"] { color: var(--signal); border-color: var(--signal); }
+  .status[data-state="human"] .dot { background: var(--signal); }
+
+  .scroller { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .thread {
+    max-width: 760px; margin: 0 auto; padding: 12px 28px 32px;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+
+  /* ---------- Empty state ---------- */
+  .hello { padding: 9vh 0 8px; }
+  .hello h1 {
+    font-family: var(--font-display); font-weight: 500;
+    font-size: clamp(34px, 5vw, 48px); line-height: 1.08; letter-spacing: -.02em;
+    margin: 0 0 12px;
+  }
+  .hello p { margin: 0 0 30px; color: var(--muted); max-width: 48ch; }
+  .ideas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .idea {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line);
+    padding: 16px 12px; cursor: pointer; transition: background .15s;
+  }
+  .idea:hover { background: var(--accent-soft); }
+  .idea b { display: block; font-weight: 500; }
+  .idea small { color: var(--muted); font-size: 14px; }
+  .idea svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+
+  /* ---------- Messages ---------- */
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+
+  .turn { display: flex; gap: 14px; animation: rise .18s ease-out; }
+  .turn.user { justify-content: flex-end; }
+  .bubble {
+    background: var(--user-bg); color: var(--user-fg);
+    padding: 10px 16px; border-radius: 18px 18px 6px 18px;
+    max-width: 82%; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .mark {
+    flex: none; width: 28px; height: 28px; border-radius: 8px; margin-top: 2px;
+    background: var(--accent-soft); color: var(--accent); display: grid; place-items: center;
+  }
+  .body { min-width: 0; flex: 1; }
+  .text { overflow-wrap: anywhere; }
+  .text p { margin: 0 0 .8em; }
+  .text p:last-child, .text ul:last-child, .text ol:last-child { margin-bottom: 0; }
+  .text ul, .text ol { margin: 0 0 .8em; padding-left: 1.3em; }
+  .text li { margin: .2em 0; }
+  .text code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em;
+    background: var(--accent-soft); padding: .1em .35em; border-radius: 5px;
+  }
+  .src {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12.5px; color: var(--accent); background: var(--accent-soft);
+    padding: 2px 10px 2px 8px; border-radius: 999px; margin: 0 2px;
+    vertical-align: 1px; white-space: nowrap;
+  }
+  .dots { display: inline-flex; gap: 4px; padding: 8px 0; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .15s; }
+  .dots i:nth-child(3) { animation-delay: .3s; }
+
+  /* ---------- Work trace ---------- */
+  .trace { margin: 0 0 12px; border-left: 2px solid var(--line); padding-left: 14px; }
+  .trace[hidden] { display: none; }
+  .trace summary {
+    cursor: pointer; list-style: none; user-select: none;
+    display: flex; align-items: center; gap: 8px; padding: 2px 0;
+    font-size: 13.5px; color: var(--muted);
+  }
+  .trace summary::-webkit-details-marker { display: none; }
+  .trace .chev { transition: transform .15s; }
+  .trace[open] .chev { transform: rotate(90deg); }
+  .steps { list-style: none; margin: 8px 0 2px; padding: 0; display: grid; gap: 8px; }
+  .step { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .step .ico { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+  .step.run { color: var(--text); }
+  .step.done { color: var(--muted); }
+  .step.done .ico { color: var(--accent); }
+  .spin {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--line); border-top-color: var(--accent);
+    animation: spin .8s linear infinite;
+  }
+
+  /* ---------- Notes ---------- */
+  .note {
+    display: flex; gap: 12px; align-items: flex-start;
+    border-radius: 14px; padding: 14px 16px; font-size: 14.5px;
+    background: var(--accent-soft); color: var(--text);
+    animation: rise .18s ease-out;
+  }
+  .note svg { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+  .note strong { display: block; font-weight: 600; }
+  .note.handoff { background: var(--signal-soft); }
+  .note.handoff svg, .note.handoff strong { color: var(--signal); }
+  .note.warn svg { color: var(--bad); }
+  .note button {
+    margin-top: 8px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--paper); font-size: 13.5px; font-weight: 500;
+  }
+
+  /* ---------- Composer ---------- */
+  .composer-wrap { padding: 0 28px calc(18px + env(safe-area-inset-bottom)); }
+  .composer {
+    max-width: 760px; margin: 0 auto;
+    display: flex; align-items: flex-end; gap: 10px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 20px;
+    padding: 10px 10px 10px 18px; box-shadow: var(--shadow);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea {
+    flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--text);
+    font: inherit; line-height: 1.5; max-height: 160px; padding: 7px 0;
+  }
+  textarea::placeholder { color: var(--muted); }
+  .send {
+    flex: none; width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); display: grid; place-items: center;
+    transition: opacity .15s, transform .1s;
+  }
+  .send:disabled { opacity: .35; cursor: default; }
+  .send:active:not(:disabled) { transform: scale(.95); }
+  .hint { max-width: 760px; margin: 8px auto 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+
+  /* ---------- Responsive + motion ---------- */
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    .side { display: none; }
+    .brand-mini { display: flex; }
+    .topbar { padding: 12px 16px 4px; }
+    .thread { padding: 8px 16px 24px; }
+    .composer-wrap { padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
+    .hello { padding-top: 5vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .turn, .note { animation: none; }
+    .dots i { animation: none; opacity: .7; }
+    .spin { animation-duration: 2s; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4 4v-4H7a3 3 0 0 1-3-3V6z" fill="currentColor"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9z M3 7.5l9 4.5 9-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5.5M12 16.5v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo"><svg width="20" height="20" aria-hidden="true"><use href="#i-chat"/></svg></div>
+      <div><b>Acme Support</b><span>Help center assistant</span></div>
+    </div>
+
+    <section class="can">
+      <h2>What I can help with</h2>
+      <ul>
+        <li><svg aria-hidden="true"><use href="#i-doc"/></svg>Answer questions from our help articles</li>
+        <li><svg aria-hidden="true"><use href="#i-box"/></svg>Look up and cancel your orders</li>
+        <li><svg aria-hidden="true"><use href="#i-user"/></svg>Bring in a person when you need one</li>
+      </ul>
+    </section>
+
+    <div class="side-foot">
+      <button class="ghost" id="reset" type="button">New conversation</button>
+      <div class="session">Session <code id="session">...</code></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="brand-mini">
+        <div class="logo"><svg aria-hidden="true"><use href="#i-chat"/></svg></div>
+        Acme Support
+      </div>
+      <div class="status" id="status" data-state="connecting" role="status">
+        <span class="dot"></span><span id="statusText">Connecting</span>
+      </div>
+    </div>
+
+    <div class="scroller" id="scroller">
+      <div class="thread" id="thread" role="log" aria-live="polite" aria-relevant="additions text">
+        <section class="hello" id="hello">
+          <h1>How can we help today?</h1>
+          <p>Ask about orders, refunds, shipping, or your account. I check our help articles first and can handle simple requests for you.</p>
+          <ul class="ideas">
+            <li><button class="idea" type="button" data-q="How long do refunds take?"><span><b>How long do refunds take?</b><small>Answered from our refund policy</small></span><svg aria-hidden="true"><use href="#i-chev"/></svg></button></li>
+            <li><button class="idea" type="button" data-q="Cancel order 1001"><span><b>Cancel order 1001</b><small>Checks the order, then asks you to confirm</small></span><svg aria-hidden="true"><use href="#i-chev"/></svg></button></li>
+            <li><button class="idea" type="button" data-q="What shipping options do you offer?"><span><b>What shipping options do you offer?</b><small>Delivery times and costs</small></span><svg aria-hidden="true"><use href="#i-chev"/></svg></button></li>
+            <li><button class="idea" type="button" data-q="I'd like to talk to a person"><span><b>I'd like to talk to a person</b><small>Hands your conversation to a human agent</small></span><svg aria-hidden="true"><use href="#i-chev"/></svg></button></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="box" rows="1" placeholder="Message Acme Support" aria-label="Message" autofocus></textarea>
+        <button class="send" id="send" type="button" aria-label="Send message" disabled>
+          <svg width="20" height="20" aria-hidden="true"><use href="#i-send"/></svg>
+        </button>
+      </div>
+      <div class="hint">Answers come from our help articles. A person can take over at any time.</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const thread = $("#thread"), scroller = $("#scroller"), box = $("#box"), sendBtn = $("#send");
+const statusEl = $("#status"), statusText = $("#statusText"), sessionEl = $("#session");
+
+const STEPS = {
+  search_docs:       ["Searching help articles",     "Searched help articles"],
+  lookup_order:      ["Looking up your order",       "Looked up your order"],
+  cancel_order:      ["Cancelling your order",       "Cancelled your order"],
+  escalate_to_human: ["Connecting you to a person",  "Connected you to a person"],
+};
+
+let ws, busy = false, turn = null, humanMode = false, stick = true, lostNoted = false;
+
+/* ---------- Rendering helpers ---------- */
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function chip(name) {
+  return `<span class="src"><svg width="12" height="12" aria-hidden="true"><use href="#i-doc"/></svg>${name}</span>`;
+}
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\(source:\s*([^)]+?)\)/gi, (_, f) =>
+      f.split(/[,;]\s*/).filter(Boolean).map((x) => chip(x.trim())).join(""));
+}
+function renderMd(src) {
+  const lines = src.replace(/\r/g, "").split("\n");
+  let html = "", list = null, para = [];
+  const flushPara = () => {
+    if (para.length) { html += `<p>${para.map(inline).join("<br>")}</p>`; para = []; }
+  };
+  const flushList = () => {
+    if (list) {
+      html += `<${list.t}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.t}>`;
+      list = null;
+    }
+  };
+  for (const line of lines) {
+    const ul = /^\s*[-*\u2022]\s+(.*)/.exec(line);
+    const ol = /^\s*\d+[.)]\s+(.*)/.exec(line);
+    if (ul || ol) {
+      flushPara();
+      const t = ul ? "ul" : "ol";
+      if (list && list.t !== t) flushList();
+      if (!list) list = { t, items: [] };
+      list.items.push((ul || ol)[1]);
+    } else if (!line.trim()) {
+      flushPara(); flushList();
+    } else {
+      flushList(); para.push(line);
+    }
+  }
+  flushPara(); flushList();
+  return html;
+}
+
+/* ---------- Scrolling ---------- */
+scroller.addEventListener("scroll", () => {
+  stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
+});
+function scrollDown(force) {
+  if (force || stick) scroller.scrollTop = scroller.scrollHeight;
+}
+
+/* ---------- Status pill ---------- */
+function setStatus(state, text) {
+  statusEl.dataset.state = state;
+  statusText.textContent = text;
+}
+
+/* ---------- Thread items ---------- */
+function clearHello() {
+  const h = $("#hello");
+  if (h) h.remove();
+}
+function addUser(text) {
+  const el = document.createElement("div");
+  el.className = "turn user";
+  const b = document.createElement("div");
+  b.className = "bubble";
+  b.textContent = text;
+  el.appendChild(b);
+  thread.appendChild(el);
+  stick = true;
+  scrollDown(true);
+}
+function addNote(kind, title, text, action) {
+  const el = document.createElement("div");
+  el.className = "note " + kind;
+  const icon = kind === "handoff" ? "i-user" : kind === "warn" ? "i-alert" : "i-doc";
+  el.innerHTML = `<svg aria-hidden="true"><use href="#${icon}"/></svg><div></div>`;
+  const body = el.querySelector("div");
+  if (title) { const s = document.createElement("strong"); s.textContent = title; body.appendChild(s); }
+  if (text) { const t = document.createElement("span"); t.textContent = text; body.appendChild(t); }
+  if (action) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = action.label; btn.onclick = action.fn;
+    body.appendChild(document.createElement("br"));
+    body.appendChild(btn);
+  }
+  thread.appendChild(el);
+  scrollDown();
+}
+
+/* ---------- Assistant turn ---------- */
+function newAssistantTurn() {
+  const el = document.createElement("div");
+  el.className = "turn assistant";
+  el.innerHTML = `
+    <div class="mark" aria-hidden="true"><svg width="16" height="16"><use href="#i-chat"/></svg></div>
+    <div class="body">
+      <details class="trace" open hidden>
+        <summary>
+          <svg class="chev" width="14" height="14" aria-hidden="true"><use href="#i-chev"/></svg>
+          <span class="sum">Working on it</span>
+        </summary>
+        <ol class="steps"></ol>
+      </details>
+      <div class="text"><span class="dots" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div>
+    </div>`;
+  thread.appendChild(el);
+  turn = {
+    el,
+    trace: el.querySelector(".trace"),
+    steps: el.querySelector(".steps"),
+    sum: el.querySelector(".sum"),
+    text: el.querySelector(".text"),
+    raw: "", gotText: false, needBreak: false, count: 0, current: null,
+  };
+  scrollDown(true);
+}
+function settleStep() {
+  const li = turn && turn.current;
+  if (!li) return;
+  li.className = "step done";
+  li.querySelector(".ico").innerHTML = '<svg width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>';
+  li.querySelector(".lbl").textContent = li.dataset.done;
+  turn.current = null;
+}
+function addStep(tool) {
+  settleStep();
+  const [run, done] = STEPS[tool] || [`Running ${tool}`, `Ran ${tool}`];
+  const li = document.createElement("li");
+  li.className = "step run";
+  li.dataset.done = done;
+  li.innerHTML = '<span class="ico"><span class="spin"></span></span><span class="lbl"></span>';
+  li.querySelector(".lbl").textContent = run;
+  turn.steps.appendChild(li);
+  turn.current = li;
+  turn.count++;
+  turn.trace.hidden = false;
+  turn.needBreak = true;
+  scrollDown();
+}
+function addToken(t) {
+  settleStep();
+  if (!turn.gotText) { turn.text.innerHTML = ""; turn.gotText = true; }
+  if (turn.needBreak && turn.raw.trim()) turn.raw += "\n\n";
+  turn.needBreak = false;
+  turn.raw += t;
+  turn.text.innerHTML = renderMd(turn.raw);
+  scrollDown();
+}
+function finishTurn() {
+  if (turn) {
+    settleStep();
+    if (!turn.gotText) turn.text.innerHTML = "";
+    if (turn.count) {
+      turn.sum.textContent = turn.count === 1 ? "Used 1 step" : `Used ${turn.count} steps`;
+      turn.trace.open = false;
+    } else {
+      turn.trace.hidden = true;
+      if (!turn.gotText) turn.el.remove();
+    }
+    turn = null;
+  }
+  busy = false;
+  updateSend();
+  box.focus();
+}
+
+/* ---------- Socket ---------- */
+function onMessage(e) {
+  const m = JSON.parse(e.data);
+  switch (m.type) {
+    case "session":
+      sessionEl.textContent = m.id;
+      break;
+    case "token":
+      if (turn) addToken(m.text);
+      break;
+    case "status": {
+      const mm = /^Using (\w+)\.\.\.$/.exec(m.text);
+      if (mm && turn) addStep(mm[1]);
+      else addNote(m.text.startsWith("Error") ? "warn" : "info", "", m.text);
+      break;
+    }
+    case "done":
+      finishTurn();
+      break;
+    case "escalated":
+      humanMode = true;
+      setStatus("human", "With a human agent");
+      box.placeholder = "Message the human agent";
+      addNote("handoff", "Connected to a human agent",
+        `Ticket ${m.ticket_id}. They have your conversation and will reply shortly.`);
+      break;
+  }
+}
+function connect() {
+  setStatus("connecting", "Connecting");
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onopen = () => {
+    setStatus(humanMode ? "human" : "online", humanMode ? "With a human agent" : "Online");
+    updateSend();
+  };
+  ws.onmessage = onMessage;
+  ws.onclose = () => {
+    setStatus("offline", "Disconnected");
+    if (busy) finishTurn();
+    updateSend();
+    if (!lostNoted) {
+      lostNoted = true;
+      addNote("warn", "Connection lost",
+        "Reconnecting starts a new conversation.",
+        { label: "Start over", fn: () => location.reload() });
+    }
+  };
+}
+
+/* ---------- Composer ---------- */
+function updateSend() {
+  const open = ws && ws.readyState === WebSocket.OPEN;
+  sendBtn.disabled = busy || !open || !box.value.trim();
+}
+function autosize() {
+  box.style.height = "auto";
+  box.style.height = Math.min(box.scrollHeight, 160) + "px";
+}
+function send(text) {
+  text = (text ?? box.value).trim();
+  if (!text || busy || !ws || ws.readyState !== WebSocket.OPEN) return;
+  clearHello();
+  addUser(text);
+  ws.send(JSON.stringify({ text }));
+  box.value = "";
+  autosize();
+  if (!humanMode) { busy = true; newAssistantTurn(); }
+  updateSend();
+}
+
+box.addEventListener("input", () => { autosize(); updateSend(); });
+box.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+});
+sendBtn.addEventListener("click", () => send());
+$("#reset").addEventListener("click", () => location.reload());
+document.querySelectorAll(".idea").forEach((b) =>
+  b.addEventListener("click", () => send(b.dataset.q)));
+
+connect();
+</script>
+</body>
+</html>
